@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { analysableFilesOf } from './analysableFiles';
+import { problemDetailOf } from './problemDetail';
 
 /** A file of an uploaded folder and its path inside it, e.g. "bookstore/src/Book.java". */
 export interface FolderFile {
@@ -23,7 +24,7 @@ export function folderFilesOf(files: File[]): FolderFile[] {
 /**
  * Uploads what the tool reads of a project folder (`analysableFilesOf`); the server keeps each
  * file under its path, so the project takes the folder's name, which this returns. A failure
- * becomes an Error written for the user.
+ * becomes an Error written for the user: the API's explanation when it gave one (#93).
  *
  * @example const name = await uploadProjectFolder(folderFilesOf(files)); // 'bookstore'
  */
@@ -44,7 +45,10 @@ async function sendFiles(files: FolderFile[]): Promise<void> {
   files.forEach(({ file, path }) => form.append('files', file, path));
   try {
     await axios.post('/api/upload', form);
-  } catch {
-    throw new Error('Could not upload the folder. Check that the API is running and try again.');
+  } catch (error) {
+    throw new Error(
+      problemDetailOf(error) ??
+        'Could not upload the folder. Check that the API is running and try again.'
+    );
   }
 }

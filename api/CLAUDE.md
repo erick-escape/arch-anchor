@@ -355,7 +355,9 @@ The analyses can utilize `ModuleService` methods for:
    `ProjectsDirectory`. An import stages in `uploads/.staging/`, strips `.git/` and symbolic links, and accepts the chosen
    root only when a parser finds sources in it (`AnalysisRootLocator`, #87); the refusal says what each language expects
    and lists the shallowest directories within four levels that would work. The web uploads only what a parser reads,
-   in requests of at most 1,000 files (Tomcat refuses a multipart request of more than 10,000 parts)
+   in requests of at most 1,000 files (Tomcat refuses a multipart request of more than 10,000 parts). Each uploaded file
+   is named `<project>/<path>`; `ProjectsDirectory.resolveUploadedFile` refuses any name that leaves the projects
+   directory or a visible project, and the request is answered 400 before any of its files is written (#93)
 2. **Analysis**: `/api/analyze` triggers `ProjectService.analyzeProject()` which:
     - Reads the project's classes with the parser of its language (`LanguageParsers`); for Java, `JavaParser` with
       `JavaParserService` resolving each file's dependencies; for PHP, `PhpParser`, which reads every source before it files a

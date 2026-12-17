@@ -88,6 +88,14 @@ describe('uploadProjectFolder', () => {
     expect(fakeApi.requests).toHaveLength(0);
   });
 
+  it('passes on the reason the API gave for refusing the folder', async () => {
+    const detail =
+      "Expected a file name of the form '<project>/<path>' inside the project, got '.hidden/A.java'";
+    fakeApi.failWith('POST', '/api/upload', 400, { status: 400, detail });
+
+    await expect(uploadProjectFolder([folderFile('.hidden/A.java')])).rejects.toThrow(detail);
+  });
+
   it('says what went wrong when the API cannot be reached', async () => {
     fakeApi.failWith('POST', '/api/upload', 500, {});
 
