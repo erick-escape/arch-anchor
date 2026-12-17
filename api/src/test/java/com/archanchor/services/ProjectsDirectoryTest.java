@@ -64,6 +64,24 @@ class ProjectsDirectoryTest {
 			.isInstanceOf(InvalidProjectNameException.class);
 	}
 
+	@Test
+	void resolvesAnUploadedFileUnderItsProject() {
+		assertThat(projectsDirectory.resolveUploadedFile("My Project/src/main/java/shop/Order.java"))
+			.isEqualTo(root.resolve("My Project/src/main/java/shop/Order.java"));
+	}
+
+	// #93: the name comes from the request, and was written wherever it pointed.
+	@ParameterizedTest
+	@NullAndEmptySource
+	@ValueSource(strings = { " ", "Order.java", "shop/", "shop/./", "../outside/Order.java",
+			"shop/../../outside/Order.java", "/tmp/outside/Order.java", ".staging/checkout/Order.java",
+			"shop/../.staging/checkout/Order.java", ".hidden/Order.java", "shop/\0/Order.java" })
+	void refusesAnUploadedFileThatIsNotInsideAVisibleProject(String name) {
+		assertThatThrownBy(() -> projectsDirectory.resolveUploadedFile(name))
+			.isInstanceOf(InvalidUploadedFileNameException.class)
+			.hasMessageContaining("'" + name + "'");
+	}
+
 	@ParameterizedTest
 	@ValueSource(strings = { "My Project", "café", "-leading-dash" })
 	void restrictsNewProjectNamesToAUrlSafeAlphabet(String name) {

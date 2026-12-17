@@ -7,6 +7,7 @@ import com.archanchor.util.DirectoryTrees;
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.List;
@@ -66,12 +67,45 @@ public class ProjectsDirectory {
 	 * visible directory name so that requests cannot reach outside the root.
 	 */
 	public Path resolveProject(String name) {
-		if (name == null || name.isBlank() || name.startsWith(".") || name.contains("/") || name.contains("\\")) {
+		if (!isProjectName(name)) {
 			throw new InvalidProjectNameException(
 					"Expected a project name that is a single directory name not starting with '.', got '" + name
 							+ "'");
 		}
 		return root.resolve(name);
+	}
+
+	/**
+	 * Resolves where an uploaded file is saved: its name is the file's path in the
+	 * uploaded folder, whose first directory is the project. A name that would land
+	 * outside a visible project, or outside the root, is refused (#93).
+	 *
+	 * <pre>
+	 * projectsDirectory.resolveUploadedFile("bookstore/src/Book.java"); // uploads/bookstore/src/Book.java
+	 * projectsDirectory.resolveUploadedFile("../outside/Book.java"); // throws
+	 * </pre>
+	 */
+	public Path resolveUploadedFile(String name) {
+		Path relative = relativePathOf(name);
+		boolean insideAProject = relative != null && !relative.isAbsolute() && relative.getNameCount() > 1
+				&& isProjectName(relative.getName(0).toString());
+		if (!insideAProject || !root.resolve(relative).normalize().startsWith(root.normalize())) {
+			throw new InvalidUploadedFileNameException(name);
+		}
+		return root.resolve(relative);
+	}
+
+	private static Path relativePathOf(String name) {
+		try {
+			return name == null ? null : Path.of(name).normalize();
+		}
+		catch (InvalidPathException e) {
+			return null;
+		}
+	}
+
+	private static boolean isProjectName(String name) {
+		return name != null && !name.isBlank() && !name.startsWith(".") && !name.contains("/") && !name.contains("\\");
 	}
 
 	public void requireFreeName(String name) {

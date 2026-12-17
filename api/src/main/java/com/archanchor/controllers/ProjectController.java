@@ -14,6 +14,7 @@ import com.archanchor.dto.projects.ProjectDetailDTO;
 import com.archanchor.dto.projects.ProjectsListResponseDTO;
 import com.archanchor.dto.projects.RatingWeightsDTO;
 import com.archanchor.services.InvalidProjectNameException;
+import com.archanchor.services.InvalidUploadedFileNameException;
 import com.archanchor.services.ProjectNotFoundException;
 import com.archanchor.services.ProjectService;
 import com.archanchor.services.ProjectsDirectory;
@@ -23,7 +24,7 @@ import com.archanchor.services.repositoryImport.ImportSourceStore;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.util.Arrays;
 import java.util.List;
 
 @Slf4j
@@ -54,40 +55,28 @@ public class ProjectController {
 		return new ProjectsListResponseDTO(projects);
 	}
 
+	/**
+	 * Saves the files of an uploaded folder, each under its path in the folder. Every
+	 * name is checked before any file is written, so a request with one file outside a
+	 * project leaves nothing behind (#93).
+	 */
 	@PostMapping("/upload")
 	public void postProject(@RequestParam("files") MultipartFile[] files) {
+		List<Path> targets = Arrays.stream(files)
+			.map(file -> projectsDirectory.resolveUploadedFile(file.getOriginalFilename()))
+			.toList();
+		for (int index = 0; index < files.length; index++) {
+			save(files[index], targets.get(index));
+		}
+	}
+
+	private static void save(MultipartFile file, Path target) {
 		try {
-			for (MultipartFile file : files) {
-				// Skip empty files if not required
-				if (file.getOriginalFilename() == null) {
-					System.out.println("Skipping file with no original filename.");
-					continue;
-				}
-
-				Path uploadPath = projectsDirectory.root();
-				if (!Files.exists(uploadPath)) {
-					Files.createDirectories(uploadPath);
-				}
-
-				// Extract the relative path (subdirectories + filename)
-				String relativePath = file.getOriginalFilename();
-
-				// Resolve the full path for the file, including subdirectories
-				Path filePath = uploadPath.resolve(relativePath);
-				// Ensure all parent directories for this file exist
-				Files.createDirectories(filePath.getParent());
-
-				// Create the file if it does not exist
-				if (!Files.exists(filePath)) {
-					Files.createFile(filePath);
-				}
-
-				// Save the file to disk
-				file.transferTo(Paths.get(filePath.toUri()));
-			}
+			Files.createDirectories(target.getParent());
+			file.transferTo(target);
 		}
 		catch (IOException e) {
-			log.error("ProjectController -> postProject: ", e);
+			throw new UploadedFileNotSavedException(file.getOriginalFilename(), e);
 		}
 	}
 
@@ -156,9 +145,15 @@ public class ProjectController {
 	}
 
 	@ExceptionHandler({ InvalidRatingWeightsException.class, InvalidAnalysisSettingsException.class,
-			InvalidProjectNameException.class })
+			InvalidProjectNameException.class, InvalidUploadedFileNameException.class })
 	ProblemDetail rejectInvalidInput(RuntimeException failure) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, failure.getMessage());
+	}
+
+	@ExceptionHandler(UploadedFileNotSavedException.class)
+	ProblemDetail reportUnsavedFile(UploadedFileNotSavedException failure) {
+		log.error("ProjectController -> postProject: ", failure);
+		return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, failure.getMessage());
 	}
 
 	@ExceptionHandler(ProjectNotFoundException.class)
