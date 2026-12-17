@@ -199,7 +199,7 @@ Every number in a response has at most four decimal places, rounded half up.
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/projects` | List uploaded projects |
-| `POST` | `/api/upload` | Upload a project (multipart `files`) |
+| `POST` | `/api/upload` | Upload a project (multipart `files`, each named `<project>/<path>`; any other name refuses the request) |
 | `POST` | `/api/projects/import` | Import a project from GitHub (JSON body: `repositoryUrl`; optional `ref`, `subdirectory`, `projectName`, `accessToken`) |
 | `DELETE` | `/api/projects/{projectName}` | Delete an uploaded project |
 | `GET` | `/api/projects/{projectName}/rating-weights` | The project's election and recommendation weights |
