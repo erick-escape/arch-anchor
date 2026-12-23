@@ -120,8 +120,9 @@ cd api
 - Key endpoints: `/api/upload`, `/api/projects/import`, `/api/analyze`, `/api/projects`, `/api/projects/{projectName}/rating-weights`, `/api/projects/{projectName}/analysis-settings`, `/api/module/*`, `/api/recommendations/*`
 
 **Services** (`src/main/java/com/archanchor/services/`)
-- `JavaParserService` - Core parsing and dependency resolution using JavaParser
+- `JavaParserService` - Core parsing and type resolution using JavaParser: against the JDK, the project's sources and its libraries, never the libraries Arch Anchor runs on (#94)
 - `parsers/` - `LanguageParser` is what the tool asks about a project in one language: its production sources and the classes they declare (#81). `LanguageParsers` picks the project's parser (one language per project); `JavaParser` holds the Java layout and reads dependencies through `JavaParserService`. Adding a language: `docs/adding-a-parser.md` (#91)
+- `parsers/classpath/` - A Java project's libraries (#94), behind `ProjectLibraries`: `BuildFileLibraries` reads `pom.xml` or `build.gradle` and resolves transitively as Maven does, for every framework alike. Only `MavenRepositories` touches Maven Resolver; its local and remote repositories are the `archanchor.maven.*` settings. Tests use `NoLibraries` or `FakeMavenRepository`, never the network
 - `parsers/php/` - `PhpParser` (#85): the sources are what `composer.json` autoloads (`ComposerAutoload`, `PhpSourceFiles`; without one, every `.php` outside Composer's `vendor/`, `node_modules/` and dot-directories); a class is each class, interface, trait or enum a file declares, under its PHP name (`App\Models\Order`, package `App\Models`), so a file may give several classes or none; dependencies are the classes a file imports and names (`PhpNameResolver`, `PhpDependencies`), a built-in class filed under `php` or `ext-<name>` (`PhpPlatformClasses`, generated from phpstorm-stubs by `src/main/scripts/PhpPlatformClassesGenerator.java`). Only `TreeSitterPhpSourceReader` touches tree-sitter, behind `PhpSourceReader`; the query it runs is `resources/php/class-facts.scm`
 - `ProjectService` - Orchestrates project analysis workflow
 - `ModuleService` - Module management, similarity calculations, violation tracking, module manipulation
@@ -184,6 +185,7 @@ cd api
 
 Test files in `src/test/java/com/archanchor/`:
 - `JavaParserTypeResolutionTest` - JavaParser functionality
+- `TransitiveLibraryTypesTest`, `BuildFileLibrariesTest` - A project's libraries, on a fake Maven repository
 - `SplitModuleTest`, `MergeModuleTest`, `MoveClassTest` - Analysis logic
 - `ArchitectureViolationTest` - Violation detection
 

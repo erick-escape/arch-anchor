@@ -259,9 +259,10 @@ changes `Dockerfile` or `api/pom.xml`, which adding a library does.
   The language's runtime is not in the image either (see [Packaging](#5-packaging)).
 - **Read the project as it was given.** An uploaded folder carries no third-party code,
   so a parser must not depend on `vendor/`, `node_modules/` or the like being present.
-  The Java parser downloads the jars a `pom.xml` or `build.gradle` declares, to resolve
-  types; it is the one place an analysis goes online, and a new parser should not add
-  another.
+  The Java parser downloads the libraries a `pom.xml` or `build.gradle` leads to, to resolve
+  types (`ProjectLibraries`, #94); it is the one place an analysis goes online, and a new
+  parser should not add another. It goes only to the repositories of the tool's own settings,
+  never to one the project names, and a library it cannot find never fails the analysis.
 - **Stay inside the project directory.** A path read from a manifest is normalised and
   ignored when it leaves the project (`ComposerAutoload`), and the parser does not follow
   links out of it.
