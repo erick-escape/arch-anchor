@@ -24,6 +24,11 @@ function renderGraphOf(modules: ModuleData[]) {
   );
 }
 
+function targetHandlesOf(nodeType: 'module' | 'package'): HTMLElement[] {
+  const selector = `.react-flow__node-${nodeType} .react-flow__handle-top`;
+  return [...document.querySelectorAll<HTMLElement>(selector)];
+}
+
 describe('ModuleNodeView', () => {
   beforeAll(() => installReactFlowJsdomShims());
 
@@ -63,5 +68,22 @@ describe('ModuleNodeView', () => {
     renderGraphOf([moduleFixture({ refClazzes: [] })]);
 
     expect(screen.getByText('no reference class')).toBeInTheDocument();
+  });
+
+  it('ends the arrows into a module above its name tab', () => {
+    // Regression (#96): the tab, drawn over the edges, covered the arrowheads.
+    renderGraphOf(bookstoreModules());
+
+    const targets = targetHandlesOf('module');
+    expect(targets).toHaveLength(bookstoreModules().length);
+    targets.forEach((target) => expect(target.style.top).toBe('-9px'));
+  });
+
+  it('leaves the arrows into a package at its edge, since it has no tab', () => {
+    renderGraphOf(bookstoreModules());
+
+    const targets = targetHandlesOf('package');
+    expect(targets).toHaveLength(1);
+    expect(targets[0].style.top).toBe('');
   });
 });

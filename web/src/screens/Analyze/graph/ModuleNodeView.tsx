@@ -10,6 +10,11 @@ import { classStatusOf, violationsOf } from './moduleContract';
 // Two rows of six tiles; a larger module shows the rest as a count.
 const SHOWN_TILES = 12;
 
+// An arrow ends at the top of its target handle. The name tab rises above the node's edge and is
+// drawn over the arrows, so the handle is raised until the arrowhead clears it (#96). Follows the
+// `top` of `.moduleTab` in vocabulary.module.css.
+const ARROW_END_ABOVE_TAB = { top: -9 };
+
 /**
  * A module on the graph: its classes as tiles, reference classes first in accent, a class that
  * breaks the contract outlined by its status, the reference class names, the similarity meter
@@ -21,7 +26,12 @@ export function ModuleNodeView({ data }: NodeProps<ModuleNode>) {
   const hidden = classes.length - SHOWN_TILES;
   return (
     <>
-      <Handle type="target" position={Position.Top} className={styles.handle} />
+      <Handle
+        type="target"
+        position={Position.Top}
+        className={styles.handle}
+        style={ARROW_END_ABOVE_TAB}
+      />
       <ModuleContainer
         name={module.name}
         similarity={module.similarity}

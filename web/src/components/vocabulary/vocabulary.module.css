@@ -134,6 +134,7 @@
 }
 .moduleTab {
   position: absolute;
+  /* ModuleNodeView raises its target handle to clear this; change the two together (#96) */
   top: -12px;
   left: var(--aa-space-4);
   background: var(--aa-primary);
