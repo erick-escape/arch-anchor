@@ -17,10 +17,10 @@ import com.github.javaparser.resolution.declarations.ResolvedTypeDeclaration;
 import com.github.javaparser.resolution.types.ResolvedType;
 import com.github.javaparser.symbolsolver.JavaSymbolSolver;
 import com.github.javaparser.symbolsolver.javaparsermodel.JavaParserFacade;
+import com.github.javaparser.symbolsolver.resolution.typesolvers.ClassLoaderTypeSolver;
 import com.github.javaparser.symbolsolver.resolution.typesolvers.CombinedTypeSolver;
 import com.github.javaparser.symbolsolver.resolution.typesolvers.JarTypeSolver;
 import com.github.javaparser.symbolsolver.resolution.typesolvers.JavaParserTypeSolver;
-import com.github.javaparser.symbolsolver.resolution.typesolvers.ReflectionTypeSolver;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -190,8 +190,10 @@ public class JavaParserService implements JavaDependencyReader {
 
 		CombinedTypeSolver typeSolver = new CombinedTypeSolver();
 
-		// 1. Add ReflectionTypeSolver for JRE classes (highest priority)
-		typeSolver.add(new ReflectionTypeSolver(false));
+		// 1. Add the JDK's classes (highest priority), and only those: a solver on Arch
+		// Anchor's own class loader also finds the libraries it runs on, Spring among
+		// them, in projects that do not have them (#94)
+		typeSolver.add(new ClassLoaderTypeSolver(ClassLoader.getPlatformClassLoader()));
 
 		// 2. Add JavaParserTypeSolver for project sources
 		addProjectSources(projectRoot, typeSolver);
