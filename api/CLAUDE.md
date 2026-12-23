@@ -69,6 +69,18 @@ another language is in `docs/adding-a-parser.md`.
 - `JavaParser` - The Java layout: `src/main` when the project has one, so that tests are not modules (#47), else `src`; one class per
   `.java` file, named after it, in the package the file declares (`util/PackageDeclaration`); never `package-info.java` or
   `module-info.java` (#31). Dependencies come from a `JavaDependencyReader`, which `JavaParserService` implements
+- `classpath/` - The libraries a Java project is compiled against (#94), which `JavaParserService` asks for through
+  `ProjectLibraries.jarsOf(projectRoot)`. It knows no framework: a library is found because the build leads to it
+    - `BuildFileLibraries` - Reads `pom.xml` and `build.gradle` or `build.gradle.kts`; a build file that cannot be read has no
+      libraries, it does not fail the analysis
+    - `EffectiveDependencies` - The declared libraries and the managed versions once Maven's model builder has applied the parent,
+      properties, active profiles, `dependencyManagement` and BOMs. Test-scoped libraries are left out; so is one without a version,
+      which leaves the others. `ConfinedPom` keeps a parent's `relativePath` inside the project; `RepositoryModelResolver` answers
+      a parent or BOM nobody published with an empty pom
+    - `GradleBuildFile` - A Gradle build as the pom that lists the same libraries, a platform being an imported BOM. Read as text,
+      never run: no variables, version catalogs or versions supplied by a plugin
+    - `MavenRepositories` - The only class that touches Maven Resolver. The local repository first, whichever repository a jar
+      in it came from, then `archanchor.maven.repositories`; never one that a pom declares
 - `SourceFileOrder` - The order sources are read and listed in: by directory, then by file name, as plain strings (#15)
 - `php/` - The PHP parser (#85), which knows no framework:
     - `PhpParser` - Each class, interface, trait or enum a source declares is a class, under the name PHP gives it (`App\Models\Order`,
@@ -462,7 +474,8 @@ The architectural analysis framework relies on three core metrics:
 - **PHP grammar**: `io.github.bonede:tree-sitter` and `tree-sitter-php` (PHP 8.4 syntax, tolerant of broken files and of HTML around
   the PHP). Native libraries inside the jars for Linux with glibc (x86_64, aarch64), macOS (x86_64, aarch64) and Windows (x86_64),
   unpacked and loaded when the first PHP source is read; elsewhere a PHP project fails with a message naming the platform
-- **Maven Integration**: Uses Maven Resolver API for dependency resolution
+- **Maven Integration**: Uses Maven Resolver API for dependency resolution; `archanchor.maven.local-repository`
+  (`~/.m2/repository`) and `archanchor.maven.repositories` (Maven Central, comma-separated) say where libraries come from
 
 ### Testing
 
@@ -470,6 +483,9 @@ The architectural analysis framework relies on three core metrics:
 - Test files in `src/test/java/com/archanchor/`
 - Key test classes:
     - `JavaParserTypeResolutionTest` - Tests JavaParser parsing functionality
+    - `TransitiveLibraryTypesTest` - Types that reach a project through a library it does not list, for Spring Boot, Quarkus and Gradle
+    - `BuildFileLibrariesTest` - The rules of which jars a build leads to, on `FakeMavenRepository`, a repository in a directory
+    - `OnlyTheProjectsLibrariesTest` - No type of Arch Anchor's own libraries is resolved for a project without them
     - `PackagePathConverterTest` - Tests package name extraction utilities
     - `SplitModuleTest` - Tests split module analysis logic
     - `MergeModuleTest` - Tests merge module analysis logic
@@ -481,7 +497,7 @@ The architectural analysis framework relies on three core metrics:
 - **Caching**: JavaParserService implements caching strategies to optimize performance
 - **Languages**: Java and PHP (#85). A language is added by implementing `LanguageParser` as a bean; nothing outside
   `services/parsers/` looks at a source file. `docs/adding-a-parser.md` is the contributor guide (#91)
-- **Dependency Resolution**: Integrates with Maven for resolving external dependencies
+- **Dependency Resolution**: A project's external dependencies are resolved transitively, as Maven does (`parsers/classpath/`, #94)
 - **File Processing**: Tracks processed files to avoid duplicate analysis
 - **Reference Classes**: Every module requires at least one reference class to define architectural intent and enable objective analysis
 - **Rating**: All structural recommendations use a rate combining similarity improvements and violation reductions, weighted per project

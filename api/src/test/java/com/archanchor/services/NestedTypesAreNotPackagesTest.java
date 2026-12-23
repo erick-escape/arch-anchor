@@ -2,6 +2,7 @@ package com.archanchor.services;
 
 import com.archanchor.domains.dependency.Dependency;
 import com.archanchor.domains.dependency.Type;
+import com.archanchor.services.parsers.classpath.NoLibraries;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -24,7 +25,7 @@ class NestedTypesAreNotPackagesTest {
 	@TempDir
 	Path project;
 
-	private final JavaParserService javaParserService = new JavaParserService();
+	private final JavaParserService javaParserService = new JavaParserService(new NoLibraries());
 
 	@Test
 	void aNestedTypeOfTheSamePackageIsNotADependency() throws IOException {

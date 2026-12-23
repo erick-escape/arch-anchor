@@ -307,6 +307,16 @@ will fail to load, and deleting it is the fix.
   Modules are inferred from package structure — the tool has no notion of Maven modules, Gradle
   subprojects, or JPMS. Another language is added with a parser of its own:
   [Adding a language](docs/adding-a-parser.md) says how.
+- **A Java project's libraries are downloaded to tell its types apart.** The first analysis
+  downloads what the `pom.xml` or `build.gradle` leads to, transitive dependencies included, into
+  `~/.m2/repository`, which can take from a few seconds to a minute; later ones reuse it. They come
+  from Maven Central (`archanchor.maven.repositories` sets other repositories), never from a
+  repository the project names. A library that cannot be found, such as a private one, leaves
+  unresolved only the types that need it: those imported with a wildcard, or inferred for a `var` or
+  a method reference. A type imported by name is always read.
+- **A Gradle build is read, not run.** Libraries and platforms written as `group:artifact:version`
+  are seen, in Groovy and in Kotlin. A version kept in a variable or a version catalog, or supplied
+  by a plugin, as Spring Boot's does, is not, and that library is left out.
 - **PHP is read from what the code names.** A PHP project's sources are the directories its
   `composer.json` autoloads (`autoload`, not `autoload-dev`), and a dependency is a class that a
   file imports or names. Classes reached only by a string, such as a container lookup, a
